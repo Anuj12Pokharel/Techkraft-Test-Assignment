@@ -1,8 +1,10 @@
-import { createOrderSchema } from "@tickets/shared";
+import { createOrderSchema, payOrderSchema } from "@tickets/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Db } from "../db/pool";
 import { AppError } from "../errors";
+import type { PaymentProvider } from "../services/charge";
+import { cancelOrder, payOrder } from "../services/lifecycle";
 import { createHold, readOrder } from "../services/orders";
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{8,128}$/);
@@ -29,7 +31,7 @@ export function orderId(request: FastifyRequest): string {
   return parsed.data.orderId;
 }
 
-export function orderRoutes(app: FastifyInstance, db: Db, options: { holdSeconds: number }): void {
+export function orderRoutes(app: FastifyInstance, db: Db, options: { holdSeconds: number; provider: PaymentProvider }): void {
   app.post("/api/orders", async (request, reply) => {
     const userId = requireUser(request);
     const key = requireIdempotencyKey(request);
@@ -43,4 +45,13 @@ export function orderRoutes(app: FastifyInstance, db: Db, options: { holdSeconds
     reply.header("cache-control", "no-store");
     return readOrder(db, orderId(request), requireUser(request));
   });
+
+  app.post("/api/orders/:orderId/pay", async (request) => {
+    const userId = requireUser(request);
+    const key = requireIdempotencyKey(request);
+    const body = payOrderSchema.parse(request.body);
+    return payOrder(db, options.provider, orderId(request), userId, key, body);
+  });
+
+  app.delete("/api/orders/:orderId", async (request) => cancelOrder(db, orderId(request), requireUser(request)));
 }

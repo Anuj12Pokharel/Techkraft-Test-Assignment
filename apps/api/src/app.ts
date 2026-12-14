@@ -4,14 +4,17 @@ import type { Db } from "./db/pool";
 import { AppError } from "./errors";
 import { catalogRoutes } from "./routes/catalog";
 import { orderRoutes } from "./routes/orders";
+import { type PaymentProvider, simulatedProvider } from "./services/charge";
 
 export interface AppDeps {
   db: Db;
   logger?: boolean;
   holdSeconds?: number;
+  provider?: PaymentProvider;
 }
 
-export function buildApp({ db, logger = false, holdSeconds = 300 }: AppDeps): FastifyInstance {
+export function buildApp(deps: AppDeps): FastifyInstance {
+  const { db, logger = false, holdSeconds = 300, provider = simulatedProvider(400) } = deps;
   const app = Fastify({ logger, bodyLimit: 16 * 1024 });
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
@@ -43,6 +46,6 @@ export function buildApp({ db, logger = false, holdSeconds = 300 }: AppDeps): Fa
   });
 
   catalogRoutes(app, db);
-  orderRoutes(app, db, { holdSeconds });
+  orderRoutes(app, db, { holdSeconds, provider });
   return app;
 }
