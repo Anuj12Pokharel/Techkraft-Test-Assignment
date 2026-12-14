@@ -3,13 +3,15 @@ import { ZodError } from "zod";
 import type { Db } from "./db/pool";
 import { AppError } from "./errors";
 import { catalogRoutes } from "./routes/catalog";
+import { orderRoutes } from "./routes/orders";
 
 export interface AppDeps {
   db: Db;
   logger?: boolean;
+  holdSeconds?: number;
 }
 
-export function buildApp({ db, logger = false }: AppDeps): FastifyInstance {
+export function buildApp({ db, logger = false, holdSeconds = 300 }: AppDeps): FastifyInstance {
   const app = Fastify({ logger, bodyLimit: 16 * 1024 });
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
@@ -41,5 +43,6 @@ export function buildApp({ db, logger = false }: AppDeps): FastifyInstance {
   });
 
   catalogRoutes(app, db);
+  orderRoutes(app, db, { holdSeconds });
   return app;
 }
