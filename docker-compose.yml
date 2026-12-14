@@ -1,3 +1,4 @@
+name: ticket-booking
 services:
   db:
     image: postgres:17-alpine
