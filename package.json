@@ -1,0 +1,26 @@
+{
+  "name": "ticket-booking",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:reset": "npm run db:reset -w @tickets/api",
+    "dev": "concurrently -k -n api,web \"npm run dev -w @tickets/api\" \"npm run dev -w @tickets/web\"",
+    "test": "npm run test -w @tickets/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run typecheck && npm run build -w @tickets/web",
+    "load": "npm run load -w @tickets/api"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "~5.9"
+  }
+}
