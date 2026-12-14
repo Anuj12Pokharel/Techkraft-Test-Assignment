@@ -1,0 +1,35 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #1a1d24;
+  background: #f4f5f7;
+  line-height: 1.5;
+}
+body { margin: 0; }
+main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+h1 { margin: 0 0 0.25rem; font-size: 1.6rem; }
+h2 { margin: 0; font-size: 1.1rem; }
+header { margin-bottom: 1.25rem; }
+header p { margin: 0; color: #565d6b; }
+.card { background: #fff; border: 1px solid #e1e4ea; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 0.75rem; }
+.tier, .summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.tier p { margin: 0; }
+.muted { color: #565d6b; }
+.small { font-size: 0.8rem; overflow-wrap: anywhere; }
+.stepper { display: flex; align-items: center; gap: 0.75rem; }
+.stepper output { min-width: 1.5rem; text-align: center; font-weight: 600; }
+.stepper button { width: 2.5rem; font-size: 1.2rem; }
+button { font: inherit; min-height: 2.5rem; padding: 0 1rem; border: 1px solid #c3c8d2; border-radius: 8px; background: #fff; color: inherit; cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button:focus-visible, summary:focus-visible { outline: 3px solid #7c9cff; outline-offset: 2px; }
+button.primary { background: #3346d3; border-color: #3346d3; color: #fff; font-weight: 600; }
+.summary { position: sticky; bottom: 0.5rem; box-shadow: 0 4px 16px rgb(0 0 0 / 0.08); }
+.notice { border-radius: 8px; padding: 0.75rem 1rem; }
+.error { background: #fdecec; color: #8f1d1d; }
+details { margin-top: 0.5rem; }
+summary { cursor: pointer; color: #3346d3; font-size: 0.9rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; padding: 0; max-height: 12rem; overflow: auto; }
+.chips li { font: 0.8rem ui-monospace, monospace; background: #eef0f5; border-radius: 6px; padding: 0.15rem 0.5rem; }
+.lines { list-style: none; padding: 0; }
+.lines li { display: flex; justify-content: space-between; padding: 0.25rem 0; }
+.lines .total { border-top: 1px solid #e1e4ea; font-weight: 700; }
+.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
