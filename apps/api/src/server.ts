@@ -13,6 +13,8 @@ const app = buildApp({
   logger: true,
   holdSeconds: config.holdSeconds,
   provider: simulatedProvider(config.paymentDelayMs),
+  rateLimit: { readsPerMinute: config.rateLimitReads, writesPerMinute: config.rateLimitWrites },
+  trustedProxies: config.trustedProxies,
 });
 
 const sweeper = setInterval(() => {

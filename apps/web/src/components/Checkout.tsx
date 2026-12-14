@@ -35,8 +35,10 @@ export function Checkout({ orderId, onDone }: { orderId: string; onDone: () => v
     retry: retryTransient,
     onSuccess: update,
     onError: (error, token) => {
-      const inProgress = error instanceof ApiError && error.code === "PAYMENT_IN_PROGRESS";
-      if (!isTransient(error) && !inProgress) delete payKeys.current[token];
+      // Neither code is a final answer about this attempt.
+      const undecided =
+        error instanceof ApiError && (error.code === "PAYMENT_IN_PROGRESS" || error.code === "RATE_LIMITED");
+      if (!isTransient(error) && !undecided) delete payKeys.current[token];
       return refresh();
     },
   });

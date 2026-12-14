@@ -24,11 +24,11 @@ Open <http://localhost:5173>. The API creates its schema and seed data on start.
 |---|---|
 | `npm test` | Integration and concurrency tests against real PostgreSQL (uses a separate `tickets_test` database) |
 | `npm run build` | Type-check everything and build the web app |
-| `npm run load -- 100 3000` | Booking latency: 100 concurrent users, 3000 holds (API must be running) |
+| `npm run load -- 100 3000` | Booking latency: 100 concurrent users, 3000 holds (start the API with `RATE_LIMIT_WRITES=0`) |
 | `npm run db:reset` | Drop and reseed the data |
 | `npm run db:down` | Stop PostgreSQL |
 
-Optional environment variables for the API: `DATABASE_URL`, `PORT`, `HOLD_SECONDS` (300), `PAYMENT_DELAY_MS` (400), `PAYMENT_TIMEOUT_SECONDS` (60), `SWEEP_INTERVAL_MS` (5000).
+Optional environment variables for the API: `DATABASE_URL`, `PORT`, `HOLD_SECONDS` (300), `PAYMENT_DELAY_MS` (400), `PAYMENT_TIMEOUT_SECONDS` (60), `SWEEP_INTERVAL_MS` (5000), `RATE_LIMIT_READS` (600), `RATE_LIMIT_WRITES` (30), `TRUSTED_PROXIES` (none).
 
 ## How booking works
 
@@ -92,7 +92,16 @@ UPDATE tickets t SET status = 'held', order_id = $3
 | DELETE | `/api/orders/:id` | Cancel a hold |
 | GET | `/healthz`, `/readyz` | Liveness; readiness including the database |
 
-Order routes need `X-User-Id` (8 to 128 letters, digits, `-` or `_`). Errors look like `{ "error": { "code", "message" } }`: `402` declined, `409` not enough tickets or wrong state, `410` hold expired, `422` invalid input.
+Order routes need `X-User-Id` (8 to 128 letters, digits, `-` or `_`). Errors look like `{ "error": { "code", "message" } }`: `402` declined, `409` not enough tickets or wrong state, `410` hold expired, `422` invalid input, `429` rate limited (with `Retry-After`).
+
+## Rate limiting
+
+Limits are per client IP address, per minute: 600 requests for each read route and 30 for each of reserve, pay and cancel. Health checks are exempt. The key is the IP because `X-User-Id` is chosen by the client.
+
+- Users behind one shared address (office, mobile carrier) share a budget.
+- Counters are in memory, so each API instance counts separately. At scale, use Redis or limit at the gateway.
+- Behind a load balancer, set `TRUSTED_PROXIES` to its address or range (for example `10.0.0.0/8`); otherwise every user appears to have the balancer's address.
+- This slows abuse but does not stop it: someone with many addresses, or enough time, can still hold a lot of tickets.
 
 ## Decisions and trade-offs
 
@@ -111,7 +120,7 @@ Order routes need `X-User-Id` (8 to 128 letters, digits, `-` or `_`). Errors loo
 
 ## Performance (p95 < 500 ms)
 
-Measured with `npm run load` on one laptop (Ryzen 5, 7 GB RAM, Windows, PostgreSQL in Docker) running the database, one API instance and the load generator together:
+Measured with `npm run load` (rate limiting off) on one laptop (Ryzen 5, 7 GB RAM, Windows, PostgreSQL in Docker) running the database, one API instance and the load generator together:
 
 | Concurrent users | p95 of reserve |
 |---|---|
@@ -152,7 +161,7 @@ Already in place: a partial index on available tickets, no external calls inside
 ## Known limitations
 
 - No authentication. `X-User-Id` is a mock and can be forged.
-- No rate limit, so one client could hold the whole inventory with many orders.
+- No cap on open holds per person, so a patient or distributed client could still tie up much of the inventory.
 - Abandoned payments are released after a timeout without asking the provider. A real integration needs provider-side idempotency, webhooks and reconciliation first.
 - Refunds for late charges are only logged. A crash at the wrong moment would lose one; this needs a durable outbox.
 - A replayed reservation returns the original response; read the order for its current state.

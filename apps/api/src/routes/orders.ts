@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Db } from "../db/pool";
 import { AppError } from "../errors";
+import type { RouteLimit } from "../rate-limit";
 import type { PaymentProvider } from "../services/charge";
 import { cancelOrder, payOrder } from "../services/lifecycle";
 import { createHold, readOrder } from "../services/orders";
@@ -31,8 +32,13 @@ export function orderId(request: FastifyRequest): string {
   return parsed.data.orderId;
 }
 
-export function orderRoutes(app: FastifyInstance, db: Db, options: { holdSeconds: number; provider: PaymentProvider }): void {
-  app.post("/api/orders", async (request, reply) => {
+export function orderRoutes(
+  app: FastifyInstance,
+  db: Db,
+  options: { holdSeconds: number; provider: PaymentProvider; readLimit: RouteLimit; writeLimit: RouteLimit },
+): void {
+  const { readLimit, writeLimit } = options;
+  app.post("/api/orders", writeLimit, async (request, reply) => {
     const userId = requireUser(request);
     const key = requireIdempotencyKey(request);
     const body = createOrderSchema.parse(request.body);
@@ -41,17 +47,17 @@ export function orderRoutes(app: FastifyInstance, db: Db, options: { holdSeconds
     return reply.status(201).send(order);
   });
 
-  app.get("/api/orders/:orderId", async (request, reply) => {
+  app.get("/api/orders/:orderId", readLimit, async (request, reply) => {
     reply.header("cache-control", "no-store");
     return readOrder(db, orderId(request), requireUser(request));
   });
 
-  app.post("/api/orders/:orderId/pay", async (request) => {
+  app.post("/api/orders/:orderId/pay", writeLimit, async (request) => {
     const userId = requireUser(request);
     const key = requireIdempotencyKey(request);
     const body = payOrderSchema.parse(request.body);
     return payOrder(db, options.provider, orderId(request), userId, key, body);
   });
 
-  app.delete("/api/orders/:orderId", async (request) => cancelOrder(db, orderId(request), requireUser(request)));
+  app.delete("/api/orders/:orderId", writeLimit, async (request) => cancelOrder(db, orderId(request), requireUser(request)));
 }

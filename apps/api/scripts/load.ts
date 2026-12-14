@@ -2,7 +2,9 @@
  * Booking latency under concurrency. Each virtual user repeatedly holds one GA
  * ticket and cancels it, so inventory is not exhausted.
  *
- *   npm run load -- [concurrency] [totalHolds]   (API must be running)
+ *   npm run load -- [concurrency] [totalHolds]
+ *
+ * Start the API with RATE_LIMIT_WRITES=0 first: all virtual users share one IP.
  */
 import { randomUUID } from "node:crypto";
 
@@ -23,6 +25,7 @@ async function virtualUser(): Promise<void> {
       body: JSON.stringify({ eventId: 1, items: [{ tier: "GA", quantity: 1 }] }),
     });
     const body = (await response.json()) as { id?: string };
+    if (response.status === 429) throw new Error("Rate limited. Restart the API with RATE_LIMIT_WRITES=0.");
     latencies.push(performance.now() - begin);
     statuses.set(response.status, (statuses.get(response.status) ?? 0) + 1);
     if (body.id) {
