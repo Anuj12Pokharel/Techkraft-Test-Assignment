@@ -80,18 +80,22 @@ export async function createHold(
     );
     if (tiers.rows.length === 0) throw new AppError(404, "EVENT_NOT_FOUND", "Event not found");
 
-    const inserted = await tx.query<{ id: string }>(
-      `INSERT INTO orders (user_id, event_id, status, expires_at)
-       VALUES ($1, $2, 'held', now() + make_interval(secs => $3)) RETURNING id`,
-      [userId, request.eventId, holdSeconds],
-    );
-    const orderId = inserted.rows[0]!.id;
-    let totalCents = 0;
-
-    for (const item of items) {
+    // Prices come from the database, never from the client.
+    const lines = items.map((item) => {
       const tier = tiers.rows.find((t) => t.code === item.tier);
       if (!tier) throw new AppError(422, "INVALID_INPUT", `This event has no ${item.tier} tier`);
+      return { ...item, tierId: tier.id, priceCents: tier.price_cents };
+    });
+    const totalCents = lines.reduce((sum, line) => sum + line.priceCents * line.quantity, 0);
 
+    const inserted = await tx.query<{ id: string }>(
+      `INSERT INTO orders (user_id, event_id, status, total_cents, expires_at)
+       VALUES ($1, $2, 'held', $3, now() + make_interval(secs => $4)) RETURNING id`,
+      [userId, request.eventId, totalCents, holdSeconds],
+    );
+    const orderId = inserted.rows[0]!.id;
+
+    for (const line of lines) {
       const taken = await tx.query(
         `WITH picked AS (
            SELECT id FROM tickets
@@ -102,24 +106,22 @@ export async function createHold(
          )
          UPDATE tickets t SET status = 'held', order_id = $3
            FROM picked WHERE t.id = picked.id`,
-        [tier.id, item.quantity, orderId],
+        [line.tierId, line.quantity, orderId],
       );
-      if (taken.rowCount !== item.quantity) {
+      if (taken.rowCount !== line.quantity) {
         // Throwing rolls back the order, the key and every ticket picked so far.
-        throw new AppError(409, "NOT_ENOUGH_TICKETS", `Not enough ${item.tier.replace("_", " ")} tickets left.`, {
-          tier: item.tier,
-          requested: item.quantity,
+        throw new AppError(409, "NOT_ENOUGH_TICKETS", `Not enough ${line.tier.replace("_", " ")} tickets left.`, {
+          tier: line.tier,
+          requested: line.quantity,
         });
       }
 
       await tx.query(
         "INSERT INTO order_items (order_id, tier_id, quantity, unit_price_cents) VALUES ($1, $2, $3, $4)",
-        [orderId, tier.id, item.quantity, tier.price_cents],
+        [orderId, line.tierId, line.quantity, line.priceCents],
       );
-      totalCents += tier.price_cents * item.quantity;
     }
 
-    await tx.query("UPDATE orders SET total_cents = $2 WHERE id = $1", [orderId, totalCents]);
     const order = await readOrder(tx, orderId, userId);
     await storeResponse(tx, userId, idempotencyKey, order);
     return { order, replayed: false };
